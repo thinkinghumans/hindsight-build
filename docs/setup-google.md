@@ -7,6 +7,7 @@ What the Workspace admin does once. Secrets created here go into Doppler, never 
 - Create project `hindsight-build` under the Workspace organization.
 - Enable APIs: Google Chat API, Gmail API, Workspace Events API, Cloud Storage.
 - Create service account `mail-layer`. Its key goes to Doppler as `GOOGLE_SERVICE_ACCOUNT_JSON`.
+- New Google organizations block service account keys by default. The owner chose one key, so key creation is allowed on this project only (both `iam.disableServiceAccountKeyCreation` constraints set to not enforced at project level). The rest of the organization keeps the block. Rotate the key by creating a new one, updating Doppler, then deleting the old one.
 - Note the project number: it is the audience Google Chat signs its requests for (`CHAT_AUDIENCE`).
 
 ## 2. Chat app (console only: APIs and Services > Google Chat API > Configuration)
