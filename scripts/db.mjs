@@ -39,6 +39,37 @@ try {
   } else if (cmd === 'migrate') {
     await migrate(client);
     console.log('schema and grants applied');
+  } else if (cmd === 'archive-v0') {
+    // One-time repair (5 Dec 2026). Two events written at the same moment took
+    // row numbers before the writer lock, and the chain forked. Nothing is deleted:
+    // the first table is renamed to brain.events_v0 and closed, a fixed chain starts
+    // in a new brain.events, and every old entry is copied into it, marked v0_seq.
+    await client.query('begin');
+    const facts = (await client.query('select count(*)::int n from brain.facts')).rows[0].n;
+    if (facts) throw new Error('brain.facts is not empty; this repair only runs before any facts exist');
+    if ((await client.query("select 1 from pg_tables where schemaname = 'brain' and tablename = 'events_v0'")).rowCount) throw new Error('already archived');
+    await client.query('drop view if exists mail.log, mail.drafts, brain.current_facts');
+    await client.query('drop table brain.facts');
+    await client.query('alter table brain.events rename to events_v0');
+    await client.query('alter sequence brain.events_seq_seq rename to events_v0_seq_seq');
+    await client.query(`do $$ declare r record; begin
+      for r in select indexname from pg_indexes where schemaname = 'brain' and tablename = 'events_v0' and indexname like 'events\\_%' loop
+        execute format('alter index brain.%I rename to %I', r.indexname, 'events_v0_' || substr(r.indexname, 8));
+      end loop; end $$`);
+    await client.query('drop trigger events_seal on brain.events_v0');
+    await client.query('drop trigger events_project_fact on brain.events_v0');
+    await client.query('create trigger events_v0_closed before insert on brain.events_v0 for each statement execute function brain.refuse_change()');
+    await client.query("do $$ begin if exists (select 1 from pg_roles where rolname = 'brain_writer') then revoke insert on brain.events_v0 from brain_writer; end if; end $$");
+    await migrate(client);
+    const copied = await client.query(`insert into brain.events (id, occurred_at, company, source, kind, actor, refs, body, sealed, source_key)
+      select id, occurred_at, company, source, kind, actor, refs || jsonb_build_object('v0_seq', seq), body, sealed, coalesce(source_key, 'v0:' || id)
+      from brain.events_v0 order by seq`);
+    await client.query(`insert into brain.events (source, kind, actor, body) values ('brain', 'brain.chain_restarted', 'claude',
+      jsonb_build_object('reason', 'two writes at the same moment forked the first chain; row numbers are now taken inside the writer lock and a fork is refused by the database',
+                         'archived_table', 'brain.events_v0', 'copied', $1::int))`, [copied.rowCount]);
+    await client.query('commit');
+    console.log(`archived; ${copied.rowCount} entries copied into the new chain`);
+    console.log(JSON.stringify(await verify(client)));
   } else if (cmd === 'verify') {
     console.log(JSON.stringify(await verify(client)));
   } else {

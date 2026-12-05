@@ -123,3 +123,15 @@ test('one brain for the group: each event belongs to a company, and the company 
                  alter table brain.events enable trigger events_no_update;`);
   assert.equal((await verify(db)).ok, false);
 });
+
+test('the database refuses a second entry after the same entry (no forks)', async () => {
+  const db = await freshDb();
+  await append(db, { source: 'site', kind: 'mail.received', body: { n: 1 } });
+  const first = (await db.query('select prev_hash from brain.events where seq = 1')).rows[0].prev_hash;
+  // Someone with owner rights writes a row by hand, pointing at the same entry.
+  await db.exec('alter table brain.events disable trigger events_seal;');
+  await assert.rejects(
+    db.query("insert into brain.events (seq, source, kind, prev_hash) values (99, 'x', 'test.fork', $1)", [first]),
+    /unique|duplicate/i,
+  );
+});

@@ -5,8 +5,11 @@
 
 create schema if not exists brain;
 
+-- Row numbers come from this sequence, taken by the trigger inside the writer lock.
+create sequence if not exists brain.event_seq;
+
 create table if not exists brain.events (
-  seq          bigint generated always as identity primary key,
+  seq          bigint primary key,             -- set by the trigger, after the lock
   id           uuid        not null unique default gen_random_uuid(),
   recorded_at  timestamptz not null default now(),
   occurred_at  timestamptz not null default now(),
@@ -26,6 +29,9 @@ create table if not exists brain.events (
   constraint refs_object check (jsonb_typeof(refs) = 'object'),
   constraint body_object check (jsonb_typeof(body) = 'object')
 );
+
+-- No two entries may follow the same entry: the chain can never fork.
+create unique index if not exists events_prev_hash_unique on brain.events (prev_hash);
 
 create index if not exists events_kind_idx on brain.events (kind, seq);
 create index if not exists events_company_idx on brain.events (company, seq);
@@ -49,6 +55,9 @@ declare
 begin
   -- One writer at a time, so the chain has no forks.
   perform pg_advisory_xact_lock(7340001);
+  -- The row number is taken only now, inside the lock, so seq order is chain order.
+  -- (A default taken before the lock let two writers swap places: fixed 5 Dec 2026.)
+  new.seq := nextval('brain.event_seq');
   new.recorded_at := now();
   select chain_hash into last_hash from brain.events order by seq desc limit 1;
   new.prev_hash    := coalesce(last_hash, repeat('0', 64));
