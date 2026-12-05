@@ -14,6 +14,7 @@ import { compose } from './compose.js';
 
 export { decide, ownerReasons, GROUPS, TYPES } from './policy.js';
 export { compose, caseFromSubject, subjectWithCase } from './compose.js';
+export { receive, normalize, splitQuoted, isAutoReply, isBounce, groupOf, contactKey, findCase } from './inbound.js';
 
 /** ctx: { db, master, config: { domain, brand, footer, owners: [actor ids] } } */
 
@@ -47,11 +48,17 @@ async function history(ctx, id) {
 
 function stateOf(rows) {
   const drafted = rows.find((r) => r.kind === 'mail.drafted');
+  const versions = rows.filter((r) => r.kind === 'mail.drafted' || r.kind === 'mail.edited');
+  const current = versions[versions.length - 1];
+  const sinceEdit = rows.slice(rows.indexOf(current));
   const last = rows[rows.length - 1];
   return {
     drafted,
-    gate: drafted.body.gate,
-    approved: rows.some((r) => r.kind === 'mail.approved'),
+    current,
+    gate: current.body.gate,
+    reasons: current.body.reasons,
+    approvedBy: (sinceEdit.find((r) => r.kind === 'mail.approved') || {}).actor || null,
+    approved: sinceEdit.some((r) => r.kind === 'mail.approved'),
     done: ['mail.sent', 'mail.discarded'].includes(last.kind),
     last: last.kind,
   };
@@ -63,11 +70,35 @@ export async function approve(ctx, id, actor) {
   if (s.done) throw new Error(`draft ${id} is already ${s.last.replace('mail.', '')}`);
   const refs = { ...s.drafted.refs };
   if (s.gate === 'owner' && !(ctx.config.owners || []).includes(actor)) {
-    await append(ctx.db, { source: 'chat', kind: 'mail.approval_refused', actor, refs, body: { reasons: s.drafted.body.reasons } });
+    await append(ctx.db, { source: 'chat', kind: 'mail.approval_refused', actor, refs, body: { reasons: s.reasons } });
     throw new Error('only the owner may approve prices, dates or credit');
   }
   await append(ctx.db, { source: 'chat', kind: 'mail.approved', actor, refs });
   return true;
+}
+
+/** A person edits the draft. The check runs again; any earlier approval no longer counts. */
+export async function edit(ctx, id, actor, { subject, text }) {
+  const s = stateOf(await history(ctx, id));
+  if (s.done) throw new Error(`draft ${id} is already ${s.last.replace('mail.', '')}`);
+  const before = await unseal(ctx.db, ctx.master, s.current.sealed);
+  if (!before) throw new Error('draft content was forgotten');
+  const next = { ...before, subject: subject ?? before.subject, text: text ?? before.text };
+  const refs = { ...s.drafted.refs };
+  const decision = decide({ type: s.drafted.body.type, group: refs.group, refs, subject: next.subject, text: next.text });
+  await append(ctx.db, {
+    source: 'chat', kind: 'mail.edited', actor, refs,
+    body: { type: s.drafted.body.type, gate: decision.gate, reasons: decision.reasons },
+    personal: { subject: s.current.sealed.subject, data: next },
+  }, { master: ctx.master });
+  return decision;
+}
+
+/** The draft as it stands, for showing on a card. */
+export async function view(ctx, id) {
+  const s = stateOf(await history(ctx, id));
+  const content = await unseal(ctx.db, ctx.master, s.current.sealed);
+  return { id, type: s.drafted.body.type, refs: s.drafted.refs, gate: s.gate, reasons: s.reasons, status: s.last.replace('mail.', ''), approvedBy: s.approvedBy, content };
 }
 
 export async function discard(ctx, id, actor) {
@@ -81,7 +112,7 @@ export async function send(ctx, id, transport) {
   const s = stateOf(rows);
   if (s.done) throw new Error(`draft ${id} is already ${s.last.replace('mail.', '')}`);
   if (s.gate !== 'auto' && !s.approved) throw new Error('not approved: a person must click Send first');
-  const content = await unseal(ctx.db, ctx.master, s.drafted.sealed);
+  const content = await unseal(ctx.db, ctx.master, s.current.sealed);
   if (!content) throw new Error('draft content was forgotten');
   const refs = { ...s.drafted.refs };
   const message = compose(ctx.config, { ...content, group: refs.group, caseRef: refs.case });
