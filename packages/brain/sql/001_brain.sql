@@ -111,8 +111,9 @@ create table if not exists brain.facts (
   source_ids  uuid[] not null default '{}'  -- the events this fact was learned from
 );
 
+-- Runs as the owner, so writers can add facts only through a fact.asserted event.
 create or replace function brain.project_fact() returns trigger
-language plpgsql as $$
+language plpgsql security definer set search_path = brain, pg_temp as $$
 begin
   if new.kind = 'fact.asserted' then
     insert into brain.facts (event_id, recorded_at, subject, predicate, value, supersedes, stated_by, source_ids)

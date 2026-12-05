@@ -52,9 +52,14 @@ Every chat becomes events of kind `chat.message`, linked to its space, case and 
 
 Earlier records are imported as events with their original dates and a `source_key` (the item's id in its source), so running an import twice never stores anything twice. Tested.
 
+## Live database (5 Dec 2026)
+
+- Neon project `group-brain`, Frankfurt (aws-eu-central-1), Postgres 18, database `brain`.
+- Three logins: owner (schema changes only), `brain_writer` (add events and read; cannot update, delete or switch off the guards), `brain_reader` (read only; cannot see encryption keys). Checked on a throwaway copy of the database: all 12 checks passed.
+- Keys live in Doppler (`hindsight-build`), never in this repository. `scripts/db.mjs` sets up logins, applies the schema and checks the chain.
+
 ## Next
 
-1. A Neon database for the brain, with an app role that may only insert and read.
 2. Daily locked copy to a Google Cloud Storage bucket with a retention lock.
 3. Sources: Gmail and Groups, Google Chat, Resend webhooks, Odoo.
 4. Search over events and facts.
