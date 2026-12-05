@@ -7,3 +7,5 @@ exports/
 *.eml
 *.log
 .DS_Store
+.neon
+.env.local
