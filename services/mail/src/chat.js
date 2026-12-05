@@ -3,6 +3,7 @@
 
 import { append } from '@hindsight/brain';
 import { view, approve, discard, edit, send } from './index.js';
+import { handleCampaignEvent } from './chat-campaign.js';
 
 const LABEL = { orders: 'Orders', support: 'Support', accounts: 'Accounts', hello: 'Hello' };
 const REASON = { price: 'a price', date: 'a date or promise', credit: 'credit or a refund', type: 'a quote' };
@@ -80,6 +81,9 @@ export async function handleChatEvent(ctx, ev) {
   const actor = ev.user && ev.user.email;
   if (!actor) return { text: 'I could not tell who clicked.' };
   if (ev.type !== 'CARD_CLICKED') return {}; // plain messages are recorded by the chat capture, not here
+  if (ev.dialogEventType === 'CANCEL_DIALOG') return { actionResponse: { type: 'DIALOG', dialogAction: { actionStatus: { statusCode: 'OK' } } } };
+  const name = fn(ev) || '';
+  if (name.startsWith('campaign_')) return handleCampaignEvent(ctx, ev, name);
   const id = param(ev, 'draft');
   if (!id) return { text: 'That button has no draft.' };
   const update = async (note) => ({ actionResponse: { type: 'UPDATE_MESSAGE' }, ...withNote(draftCard(await view(ctx, id), { ownerName: ctx.config.ownerName }), note) });

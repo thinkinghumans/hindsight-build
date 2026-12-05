@@ -14,6 +14,8 @@ import { compose } from './compose.js';
 
 export { decide, ownerReasons, GROUPS, TYPES } from './policy.js';
 export { compose, caseFromSubject, subjectWithCase } from './compose.js';
+export { buildAudience, listProvider, KINDS } from './audience.js';
+export { createCampaign, editCampaign, viewCampaign, previewCampaign, testSend, approveCampaign, sendCampaign, discardCampaign, unsubscribe, render, checkPreview, previewUrl } from './campaign.js';
 export { receive, normalize, splitQuoted, isAutoReply, isBounce, groupOf, contactKey, findCase } from './inbound.js';
 
 /** ctx: { db, master, config: { domain, brand, footer, owners: [actor ids] } } */
@@ -124,6 +126,21 @@ export async function send(ctx, id, transport) {
     await append(ctx.db, { source: 'resend', kind: 'mail.send_failed', refs, body: { error: String(err.message || err).slice(0, 300) } });
     throw err;
   }
+}
+
+/** Resend batch transport: up to 100 messages in one call. */
+export function resendBatchTransport(apiKey, fetchImpl = fetch) {
+  if (!apiKey) throw new Error('no Resend key');
+  return async (messages, { idempotencyKey }) => {
+    const r = await fetchImpl('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(messages),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Resend ${r.status}: ${out.message || 'error'}`);
+    return out;
+  };
 }
 
 /** Resend transport. fetchImpl is injectable for tests. */

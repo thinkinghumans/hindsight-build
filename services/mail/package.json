@@ -11,6 +11,7 @@
     ".": "./src/index.js",
     "./google": "./src/google.js",
     "./chat": "./src/chat.js",
-    "./http/context": "./src/http/context.js"
+    "./http/context": "./src/http/context.js",
+    "./chat-campaign": "./src/chat-campaign.js"
   }
 }
