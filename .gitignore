@@ -9,3 +9,5 @@ exports/
 .DS_Store
 .neon
 .env.local
+.vercel
+.env*

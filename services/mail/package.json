@@ -1,1 +1,16 @@
-{ "name": "@hindsight/mail", "private": true, "type": "module", "main": "src/index.js", "dependencies": { "@hindsight/brain": "*" } }
+{
+  "name": "@hindsight/mail",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@hindsight/brain": "*",
+    "pg": "^8.23.1"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./google": "./src/google.js",
+    "./chat": "./src/chat.js",
+    "./http/context": "./src/http/context.js"
+  }
+}
