@@ -1,0 +1,1 @@
+{ "name": "@hindsight/mail", "private": true, "type": "module", "main": "src/index.js", "dependencies": { "@hindsight/brain": "*" } }
