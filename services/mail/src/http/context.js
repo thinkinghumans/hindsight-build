@@ -32,6 +32,8 @@ export function context(env = process.env) {
       footer: env.MAIL_FOOTER || 'Hindsight Solutions',
       postalAddress: env.POSTAL_ADDRESS || '',
       baseUrl: env.BASE_URL || 'https://hindsight-mail.vercel.app',
+      logoUrl: env.LOGO_URL || '',
+      website: env.WEBSITE_URL || 'https://hindsightsolutions.com',
       owners: list(env.OWNERS),
       ownerName: env.OWNER_NAME || 'the owner',
     },

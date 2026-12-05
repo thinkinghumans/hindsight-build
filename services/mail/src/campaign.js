@@ -12,7 +12,7 @@
 
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { append } from '@hindsight/brain';
-import { html } from './compose.js';
+import { shell, bodyHtml, bodyText, linkProblems } from './format.js';
 import { buildAudience, KINDS } from './audience.js';
 import { GROUPS } from './policy.js';
 
@@ -87,6 +87,8 @@ function checkContent({ kind, group, subject, text }) {
   if (!GROUPS[group]) throw new Error(`no Group ${group}`);
   if (!String(subject || '').trim()) throw new Error('a subject is needed');
   if (!String(text || '').trim()) throw new Error('the email needs some text');
+  const bad = linkProblems(text);
+  if (bad.length) throw new Error(bad.join('. '));
 }
 
 // ---- steps ----
@@ -116,15 +118,25 @@ export function render(ctx, content, recipient) {
   const first = recipient.firstName || 'there';
   const fill = (t) => String(t).replace(/\{\{\s*first_name\s*\}\}/gi, first);
   const unsub = `${ctx.config.baseUrl}/api/unsubscribe?t=${unsubscribeToken(ctx.master, recipient.key)}`;
-  const footer = [ctx.config.footer, ctx.config.postalAddress, `You get this because you are a Hindsight customer. Unsubscribe: ${unsub}`].filter(Boolean).join('\n');
+  const reason = content.kind === 'service'
+    ? 'You get this because you own a machine we support.'
+    : 'You get this because you are a Hindsight customer.';
+  const website = ctx.config.website || 'https://hindsightsolutions.com';
+  const footer = [ctx.config.footer, ctx.config.postalAddress, website, `${reason} Unsubscribe: ${unsub}`].filter(Boolean).join('\n');
   const text = fill(content.text);
+  const subject = fill(content.subject);
   return {
     from: `${ctx.config.brand} <${content.group}@${ctx.config.domain}>`,
     reply_to: `${content.group}@${ctx.config.domain}`,
     to: [recipient.email],
-    subject: fill(content.subject),
-    text: `${text}\n\n--\n${footer}`,
-    html: html(text, { brand: ctx.config.brand, footer }),
+    subject,
+    text: `${bodyText(text)}\n\n--\n${footer}`,
+    html: shell(bodyHtml(text), {
+      brand: ctx.config.brand,
+      logoUrl: ctx.config.logoUrl || `${ctx.config.baseUrl}/email/logo.png`,
+      preheader: bodyText(text).split('\n').find((l) => l.trim()) || subject,
+      footer: { lines: [ctx.config.footer, ctx.config.postalAddress], website, reason, unsubscribeUrl: unsub },
+    }),
     headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   };
 }

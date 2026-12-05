@@ -37,7 +37,7 @@ export function campaignDialog(c = {}) {
         select('kind', 'Kind', KINDS, c.kind || 'news'),
         select('group', 'Sent from', Object.fromEntries(Object.keys(GROUPS).map((g) => [g, `${g}@`])), c.group || 'hello'),
         text('subject', 'Subject', c.subject),
-        text('text', 'Text', c.text, 'Write {{first_name}} to greet each person by name.', { type: 'MULTIPLE_LINE' }),
+        text('text', 'Text', c.text, 'Write {{first_name}} for each person\'s name. ## Heading, **bold**, [link](https://…). A [Button](https://…) or ![picture](https://…) goes on its own line. Open preview to see it.', { type: 'MULTIPLE_LINE' }),
       ] },
       { header: 'Who gets it (leave blank for everyone)', widgets: [
         text('countries', 'Only these countries', listText(f.countries), 'Country codes, for example US, CA'),
