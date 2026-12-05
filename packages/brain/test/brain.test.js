@@ -110,3 +110,16 @@ test('an item imported twice is stored once, with its original date', async () =
   assert.equal(new Date(rows[0].t).toISOString(), '2025-03-04T10:00:00.000Z');
   assert.equal((await verify(db)).ok, true);
 });
+
+test('one brain for the group: each event belongs to a company, and the company is part of the hash', async () => {
+  const db = await freshDb();
+  await append(db, { source: 'gmail', kind: 'mail.received', body: { n: 1 } });
+  await append(db, { company: 'thinkinghumans', source: 'chat', kind: 'chat.message', body: { n: 2 } });
+  const { rows } = await db.query('select company from brain.events order by seq');
+  assert.deepEqual(rows.map((r) => r.company), ['hindsight', 'thinkinghumans']);
+  await assert.rejects(append(db, { company: 'Bad Name', source: 'x', kind: 'x.y' }), /company_format/);
+  await db.exec(`alter table brain.events disable trigger events_no_update;
+                 update brain.events set company = 'lorin' where seq = 2;
+                 alter table brain.events enable trigger events_no_update;`);
+  assert.equal((await verify(db)).ok, false);
+});

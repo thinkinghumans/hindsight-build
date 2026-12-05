@@ -1,6 +1,6 @@
 # Hindsight build
 
-Internal tools for Hindsight Solutions (a trading name of Additive Manufacturing Technologies Hungary Kft.).
+Internal tools for Hindsight Solutions (a trading name of Additive Manufacturing Technologies Hungary Kft.), and the shared company brain for the Thinking Humans group.
 
 The website is not here. It lives in thinkinghumans/hindsightsolutions-com.
 

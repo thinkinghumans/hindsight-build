@@ -10,6 +10,7 @@ create table if not exists brain.events (
   id           uuid        not null unique default gen_random_uuid(),
   recorded_at  timestamptz not null default now(),
   occurred_at  timestamptz not null default now(),
+  company      text        not null default 'hindsight', -- one brain for the group: hindsight, thinkinghumans, lorin, ...
   source       text        not null,             -- gmail, chat, resend, odoo, site, person, brain
   kind         text        not null,             -- for example mail.received, mail.sent, fact.asserted
   actor        text,                             -- who or what caused it (role or system, not a secret)
@@ -20,12 +21,14 @@ create table if not exists brain.events (
   content_hash text        not null default '',
   prev_hash    text        not null default '',
   chain_hash   text        not null default '',
+  constraint company_format check (company ~ '^[a-z][a-z0-9_]*$'),
   constraint kind_format check (kind ~ '^[a-z][a-z_]*(\.[a-z_]+)+$'),
   constraint refs_object check (jsonb_typeof(refs) = 'object'),
   constraint body_object check (jsonb_typeof(body) = 'object')
 );
 
 create index if not exists events_kind_idx on brain.events (kind, seq);
+create index if not exists events_company_idx on brain.events (company, seq);
 create index if not exists events_refs_idx on brain.events using gin (refs);
 
 -- The exact text that is hashed for one event. Postgres prints jsonb in one
@@ -35,7 +38,7 @@ language sql immutable as $$
   select concat_ws('|',
     e.id::text,
     to_char(e.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-    e.source, e.kind, coalesce(e.actor, ''),
+    e.company, e.source, e.kind, coalesce(e.actor, ''),
     e.refs::text, e.body::text, coalesce(e.sealed::text, ''), coalesce(e.source_key, ''))
 $$;
 

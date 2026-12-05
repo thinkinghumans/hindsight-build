@@ -75,12 +75,12 @@ export async function append(db, ev, { master } = {}) {
     if (seen.rows[0]) return { ...seen.rows[0], duplicate: true };
   }
   const { rows } = await db.query(
-    `insert into brain.events (id, occurred_at, source, kind, actor, refs, body, sealed, source_key)
-     values ($1, coalesce($2::timestamptz, now()), $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9)
+    `insert into brain.events (id, occurred_at, source, kind, actor, refs, body, sealed, source_key, company)
+     values ($1, coalesce($2::timestamptz, now()), $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, coalesce($10, 'hindsight'))
      on conflict (source_key) do nothing
      returning seq, id, recorded_at, chain_hash`,
     [ev.id || randomUUID(), ev.occurredAt || null, ev.source, ev.kind, ev.actor || null,
-      JSON.stringify(ev.refs || {}), JSON.stringify(ev.body || {}), sealed && JSON.stringify(sealed), ev.sourceKey || null],
+      JSON.stringify(ev.refs || {}), JSON.stringify(ev.body || {}), sealed && JSON.stringify(sealed), ev.sourceKey || null, ev.company || null],
   );
   if (!rows[0]) {
     const seen = await db.query('select seq, id, recorded_at, chain_hash from brain.events where source_key = $1', [ev.sourceKey]);

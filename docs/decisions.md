@@ -18,7 +18,10 @@
 - **Starting memory:** the brain is loaded with the business's earlier records (customers, machines, orders, past cases and email), with personal details encrypted like everything else.
 - **Every chat is recorded:** Google Chat spaces and direct messages, the website chat, and AI assistant chats. Staff are told in writing before capture starts.
 
-## Open
-
-- Odoo as the one system for customers, orders, stock and invoices (recommended; plan choice pending).
-- Google Workspace edition.
+- **One brain for the group:** Hindsight, Thinking Humans and Lorin share one brain. Every event belongs to one company; people read by company and Group, the owner reads everything.
+- **Odoo for everything** (customers, quotes, orders, stock, purchasing, invoicing, accounts), on the Custom plan for API access. Odoo does not email customers itself; the mail layer does.
+- **Google Workspace Business Plus**, for Vault retention.
+- **Anyone in a Group may send ordinary replies.** Drafts waiting for the owner get a Chat reminder every 4 working hours.
+- **Sender names per Group**, for example "Hindsight Solutions Orders".
+- **Every chat** also includes Google Meet transcripts, and later phone calls and WhatsApp.
+- **Build in public** posts go out from the Thinking Humans accounts; drafts are approved in a Chat space. A weekly build log goes on thinkinghumans.com.
