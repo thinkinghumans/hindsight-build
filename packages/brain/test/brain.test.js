@@ -97,3 +97,16 @@ test('events can be found by their links', async () => {
   const rows = await eventsFor(db, { order: 'S00012' });
   assert.deepEqual(rows.map((r) => r.kind), ['order.confirmed', 'mail.sent']);
 });
+
+test('an item imported twice is stored once, with its original date', async () => {
+  const db = await freshDb();
+  const ev = { source: 'import', kind: 'chat.message', occurredAt: '2025-03-04T10:00:00Z', sourceKey: 'gchat:spaces/A/messages/1', body: { space: 'orders' } };
+  const a = await append(db, ev);
+  const b = await append(db, ev);
+  assert.equal(b.duplicate, true);
+  assert.equal(b.id, a.id);
+  const { rows } = await db.query('select count(*)::int as n, min(occurred_at) as t from brain.events');
+  assert.equal(rows[0].n, 1);
+  assert.equal(new Date(rows[0].t).toISOString(), '2025-03-04T10:00:00.000Z');
+  assert.equal((await verify(db)).ok, true);
+});

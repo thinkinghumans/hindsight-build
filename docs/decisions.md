@@ -15,6 +15,9 @@
 - **The brain** keeps every email and event in one append-only, hash-chained log. See brain.md.
 - **We build in public.** Customer data, contracts, prices and legal matters stay out of this repository.
 
+- **Starting memory:** the brain is loaded with the business's earlier records (customers, machines, orders, past cases and email), with personal details encrypted like everything else.
+- **Every chat is recorded:** Google Chat spaces and direct messages, the website chat, and AI assistant chats. Staff are told in writing before capture starts.
+
 ## Open
 
 - Odoo as the one system for customers, orders, stock and invoices (recommended; plan choice pending).

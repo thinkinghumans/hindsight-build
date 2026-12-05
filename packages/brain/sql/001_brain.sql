@@ -16,6 +16,7 @@ create table if not exists brain.events (
   refs         jsonb       not null default '{}', -- links: case, customer, contact, machine, order, invoice, group
   body         jsonb       not null default '{}', -- non-personal content
   sealed       jsonb,                            -- personal content, encrypted per subject (see subject_keys)
+  source_key   text unique,                      -- the item's id in its source (for example gmail:<message id>), so an import never doubles
   content_hash text        not null default '',
   prev_hash    text        not null default '',
   chain_hash   text        not null default '',
@@ -35,7 +36,7 @@ language sql immutable as $$
     e.id::text,
     to_char(e.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
     e.source, e.kind, coalesce(e.actor, ''),
-    e.refs::text, e.body::text, coalesce(e.sealed::text, ''))
+    e.refs::text, e.body::text, coalesce(e.sealed::text, ''), coalesce(e.source_key, ''))
 $$;
 
 create or replace function brain.seal_event() returns trigger

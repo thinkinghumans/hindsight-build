@@ -40,6 +40,18 @@ Every step of an email is an event: drafted, approved, approval refused, discard
 - `packages/brain/src/index.js`: append, verify, facts, encrypt, forget.
 - Tests run on an in-memory Postgres (PGlite). No live database yet.
 
+## Chats
+
+Every chat becomes events of kind `chat.message`, linked to its space, case and customer where known:
+
+- **Google Chat spaces:** the Hindsight Chat app is a member of every space and receives each message as it is posted.
+- **Direct and group messages between people:** an app cannot see these by default. They come in through admin-approved read access to Chat, or from Vault exports. The exact route is to be confirmed on our Workspace edition.
+- **Website chat and AI assistant chats:** each turn is sent to the brain as it happens.
+
+## Imports
+
+Earlier records are imported as events with their original dates and a `source_key` (the item's id in its source), so running an import twice never stores anything twice. Tested.
+
 ## Next
 
 1. A Neon database for the brain, with an app role that may only insert and read.
