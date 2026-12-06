@@ -20,6 +20,7 @@
 
 - **One brain for the group:** Hindsight, Thinking Humans and Lorin share one brain. Every event belongs to one company; people read by company and Group, the owner reads everything.
 - **Odoo for everything** (customers, quotes, orders, stock, purchasing, invoicing, accounts), on the Custom plan for API access. Odoo does not email customers itself; the mail layer does.
+- **Odoo set-up (5 Dec 2026):** Custom plan. A Machines list (serial, type, install year, owner) under Contacts, shown on each customer; group email picks owners from it, and a company's machines count for its people. Marketing consent is a field on each contact, on for everyone: the owner confirmed all customers have consented. Unsubscribes and Odoo's blacklist still always win. The mail layer reads Odoo over the JSON-2 API with its own key.
 - **Google Workspace Business Plus**, for Vault retention.
 - **Anyone in a Group may send ordinary replies.** Drafts waiting for the owner get a Chat reminder every 4 working hours.
 - **Sender names per Group**, for example "Hindsight Solutions Orders".

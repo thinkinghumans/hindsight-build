@@ -19,8 +19,8 @@ export function context(env = process.env) {
   if (cached) return cached;
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
   pool = pool || new pg.Pool({ connectionString: env.DATABASE_URL, max: 3 });
-  const odoo = env.ODOO_URL && env.ODOO_DB && env.ODOO_LOGIN && env.ODOO_API_KEY
-    ? odooClient({ url: env.ODOO_URL, db: env.ODOO_DB, login: env.ODOO_LOGIN, apiKey: env.ODOO_API_KEY })
+  const odoo = env.ODOO_URL && env.ODOO_DB && env.ODOO_API_KEY
+    ? odooClient({ url: env.ODOO_URL, db: env.ODOO_DB, apiKey: env.ODOO_API_KEY })
     : null;
   const key = env.GOOGLE_SERVICE_ACCOUNT_JSON ? JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON) : null;
   cached = {

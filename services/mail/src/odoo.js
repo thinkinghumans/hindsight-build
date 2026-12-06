@@ -1,69 +1,91 @@
-// Customer list from Odoo (JSON-RPC with an API key). Read only.
-// Machine types and marketing consent are two custom fields on the contact,
-// created in Odoo: x_machine_types (comma-separated) and x_marketing_consent (yes/no).
-// If a field is missing the contact simply has no machines or no consent on record.
+// Customer list from Odoo, read only, over Odoo's JSON-2 API (Odoo 19+; the older
+// JSON-RPC and XML-RPC endpoints go away on Odoo Online in winter 2027).
+//
+// Custom set-up in the Hindsight database (made 5 Dec 2026):
+//   x_hs_machine        Machines: x_name (serial), x_type (postpro3d|sfx|sf50|sf100|other),
+//                       x_install_year, x_partner_id (owner), x_notes, x_active
+//   res.partner fields  x_machine_ids (the owner's machines), x_marketing_consent (on by default)
+// Anything missing simply counts as "none on record".
 
-export function odooClient({ url, db, login, apiKey }, fetchImpl = fetch) {
-  let uid;
-  let id = 0;
-  const rpc = async (service, method, args) => {
-    const r = await fetchImpl(`${url.replace(/\/$/, '')}/jsonrpc`, {
+export function odooClient({ url, db, apiKey }, fetchImpl = fetch) {
+  const base = url.replace(/\/$/, '');
+  const call = async (model, method, body = {}) => {
+    const r = await fetchImpl(`${base}/json/2/${model}/${method}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service, method, args }, id: ++id }),
+      headers: { 'Content-Type': 'application/json', Authorization: `bearer ${apiKey}`, 'X-Odoo-Database': db },
+      body: JSON.stringify(body),
     });
-    const out = await r.json();
-    if (out.error) throw new Error(`Odoo: ${(out.error.data && out.error.data.message) || out.error.message}`);
-    return out.result;
-  };
-  const call = async (model, method, args, kwargs = {}) => {
-    if (!uid) uid = await rpc('common', 'login', [db, login, apiKey]);
-    if (!uid) throw new Error('Odoo refused the login');
-    return rpc('object', 'execute_kw', [db, uid, apiKey, model, method, args, kwargs]);
+    const text = await r.text();
+    let out;
+    try { out = text ? JSON.parse(text) : null; } catch { out = null; }
+    if (!r.ok) throw new Error(`Odoo ${r.status}: ${(out && (out.message || out.name)) || text.slice(0, 200)}`);
+    return out;
   };
   return { call };
 }
 
 const PAGE = 500;
 
-async function readAll(odoo, model, domain, fields) {
+async function readAll(odoo, model, domain, fields, extra = {}) {
   const out = [];
   for (let offset = 0; ; offset += PAGE) {
-    const rows = await odoo.call(model, 'search_read', [domain], { fields, limit: PAGE, offset });
+    const rows = await odoo.call(model, 'search_read', { domain, fields, limit: PAGE, offset, order: 'id', ...extra });
     out.push(...rows);
     if (rows.length < PAGE) return out;
   }
 }
 
+export const MACHINE_TYPES = { postpro3d: 'PostPro3D', sfx: 'SFX', sf50: 'SF50', sf100: 'SF100', other: 'Other' };
+
 export function odooProvider(odoo) {
   return {
     async contacts() {
-      const have = await odoo.call('res.partner', 'fields_get', [], { attributes: ['type'] });
-      const fields = ['name', 'email', 'country_code', 'category_id', 'is_blacklisted']
-        .concat(['x_machine_types', 'x_marketing_consent'].filter((f) => have[f]))
-        .filter((f) => have[f]);
+      const have = await odoo.call('res.partner', 'fields_get', { attributes: ['type'] });
+      const fields = ['name', 'email', 'country_code', 'category_id', 'is_blacklisted', 'x_marketing_consent', 'x_machine_types'].filter((f) => have[f]);
       const partners = await readAll(odoo, 'res.partner', [['email', '!=', false], ['active', '=', true]], fields);
+
       const tagIds = [...new Set(partners.flatMap((p) => p.category_id || []))];
-      const tags = tagIds.length ? await odoo.call('res.partner.category', 'read', [tagIds], { fields: ['name'] }) : [];
+      const tags = tagIds.length ? await odoo.call('res.partner.category', 'read', { ids: tagIds, fields: ['name'] }) : [];
       const tagName = new Map(tags.map((t) => [t.id, t.name]));
-      // No Sales app yet means no order dates: everyone counts as never having ordered.
-      const orders = await readAll(odoo, 'sale.order', [['state', 'in', ['sale', 'done']]], ['partner_id', 'date_order']).catch(() => []);
+
+      // Machines from the Machines list; a company's machines also count for the people at that company.
+      const machines = have.x_machine_ids
+        ? await readAll(odoo, 'x_hs_machine', [['x_active', '=', true], ['x_partner_id', '!=', false]], ['x_type', 'x_partner_id'])
+        : [];
+      const owned = new Map();
+      for (const m of machines) {
+        const pid = m.x_partner_id[0];
+        const label = MACHINE_TYPES[m.x_type] || 'Other';
+        owned.set(pid, [...new Set([...(owned.get(pid) || []), label])]);
+      }
+      const parents = machines.length
+        ? new Map((await readAll(odoo, 'res.partner', [['id', 'in', partners.map((p) => p.id)]], ['commercial_partner_id'])).map((p) => [p.id, p.commercial_partner_id && p.commercial_partner_id[0]]))
+        : new Map();
+
+      // No Sales app means no order dates: everyone counts as never having ordered.
+      const orders = await readAll(odoo, 'sale.order', [['state', '=', 'sale']], ['partner_id', 'date_order']).catch(() => []);
       const lastOrder = new Map();
       for (const o of orders) {
         const pid = o.partner_id && o.partner_id[0];
         const d = String(o.date_order || '').slice(0, 10);
         if (pid && d > (lastOrder.get(pid) || '')) lastOrder.set(pid, d);
       }
-      return partners.map((p) => ({
-        name: p.name,
-        email: p.email,
-        country: p.country_code || '',
-        tags: (p.category_id || []).map((t) => tagName.get(t)).filter(Boolean),
-        machines: String(p.x_machine_types || '').split(',').map((s) => s.trim()).filter(Boolean),
-        consent: p.x_marketing_consent === true,
-        optOut: p.is_blacklisted === true,
-        lastOrder: lastOrder.get(p.id) || null,
-      }));
+
+      return partners.map((p) => {
+        const company = parents.get(p.id);
+        const fromList = [...(owned.get(p.id) || []), ...(company && company !== p.id ? owned.get(company) || [] : [])];
+        const typed = String(p.x_machine_types || '').split(',').map((s) => s.trim()).filter(Boolean);
+        return {
+          name: p.name,
+          email: p.email,
+          country: p.country_code || '',
+          tags: (p.category_id || []).map((t) => tagName.get(t)).filter(Boolean),
+          machines: [...new Set([...fromList, ...typed])],
+          consent: p.x_marketing_consent === true,
+          optOut: p.is_blacklisted === true,
+          lastOrder: lastOrder.get(p.id) || lastOrder.get(company) || null,
+        };
+      });
     },
   };
 }
