@@ -2,7 +2,7 @@
 // JSON-RPC and XML-RPC endpoints go away on Odoo Online in winter 2027).
 //
 // Custom set-up in the Hindsight database (made 5 Dec 2026):
-//   x_hs_machine        Machines: x_name (serial), x_type (postpro3d|sfx|sf50|sf100|other),
+//   x_hs_machine        Machines: x_name (serial), x_type (postpro3d|sfx|sf50|sf100|dp|dpx|sb|other),
 //                       x_install_year, x_partner_id (owner), x_notes, x_active
 //   res.partner fields  x_machine_ids (the owner's machines), x_marketing_consent (on by default)
 // Anything missing simply counts as "none on record".
@@ -35,7 +35,7 @@ async function readAll(odoo, model, domain, fields, extra = {}) {
   }
 }
 
-export const MACHINE_TYPES = { postpro3d: 'PostPro3D', sfx: 'SFX', sf50: 'SF50', sf100: 'SF100', other: 'Other' };
+export const MACHINE_TYPES = { postpro3d: 'PostPro3D', sfx: 'SFX', sf50: 'SF50', sf100: 'SF100', dp: 'PostPro DP', dpx: 'DPX', sb: 'PostPro SB', other: 'Other' };
 
 export function odooProvider(odoo) {
   return {

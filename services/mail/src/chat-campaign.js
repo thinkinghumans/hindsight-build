@@ -42,7 +42,7 @@ export function campaignDialog(c = {}) {
       { header: 'Who gets it (leave blank for everyone)', widgets: [
         text('countries', 'Only these countries', listText(f.countries), 'Country codes, for example US, CA'),
         text('notCountries', 'Not these countries', listText(f.notCountries), 'For example HU'),
-        text('machines', 'Owners of these machine types', listText(f.machines), 'As written in Odoo'),
+        text('machines', 'Owners of these machine types', listText(f.machines), 'PostPro3D, SFX, SF50, SF100, PostPro DP, DPX, PostPro SB'),
         text('tags', 'With these Odoo tags', listText(f.tags)),
         text('orderedSince', 'Ordered on or after', f.orderedSince, 'YYYY-MM-DD'),
         text('notOrderedSince', 'No order since', f.notOrderedSince, 'YYYY-MM-DD, for lapsed customers'),
