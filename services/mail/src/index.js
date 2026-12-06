@@ -28,7 +28,9 @@ export async function openCase(ctx, { group, refs = {}, actor }) {
 }
 
 export async function draft(ctx, d) {
-  const decision = decide(d);
+  // Emails built by the order flow from Odoo data are checked on their fixed wording
+  // (checkText), so product names like "13/23 mm hose" are not read as dates.
+  const decision = decide(d.source === 'odoo' && d.checkText ? { ...d, text: d.checkText } : d);
   const id = randomUUID();
   const refs = { ...(d.refs || {}), draft: id, group: decision.group, ...(d.caseRef ? { case: d.caseRef } : {}) };
   await append(ctx.db, {

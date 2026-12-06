@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/orders-sync.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "orders-sync": {
+      "schedule": "*/15 * * * *",
+      "function": "api/orders-sync"
+    }
+  }
+}

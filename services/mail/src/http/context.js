@@ -48,6 +48,11 @@ export function context(env = process.env) {
       return postToSpace(token, space, message);
     },
     chatAudience: env.CHAT_AUDIENCE,
+    sendingOn: Boolean(env.RESEND_API_KEY),
+    spaces: { orders: env.CHAT_SPACE_ORDERS, accounts: env.CHAT_SPACE_ACCOUNTS },
+    // Order emails and draft invoices start from this time (ISO). Unset: the order flow is off.
+    orderFlowFrom: env.ORDER_FLOW_FROM || '',
+    odoo,
   };
   return cached;
 }
