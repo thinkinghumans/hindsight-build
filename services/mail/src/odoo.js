@@ -42,7 +42,9 @@ export function odooProvider(odoo) {
     async contacts() {
       const have = await odoo.call('res.partner', 'fields_get', { attributes: ['type'] });
       const fields = ['name', 'email', 'country_code', 'category_id', 'is_blacklisted', 'x_marketing_consent', 'x_machine_types'].filter((f) => have[f]);
-      const partners = await readAll(odoo, 'res.partner', [['email', '!=', false], ['active', '=', true]], fields);
+      // Customers only: never our own company, its addresses or the people who log in to Odoo.
+      const own = (await odoo.call('res.company', 'search_read', { domain: [], fields: ['partner_id'] })).map((c) => c.partner_id && c.partner_id[0]).filter(Boolean);
+      const partners = await readAll(odoo, 'res.partner', [['email', '!=', false], ['active', '=', true], ['user_ids', '=', false], ['commercial_partner_id', 'not in', own]], fields);
 
       const tagIds = [...new Set(partners.flatMap((p) => p.category_id || []))];
       const tags = tagIds.length ? await odoo.call('res.partner.category', 'read', { ids: tagIds, fields: ['name'] }) : [];

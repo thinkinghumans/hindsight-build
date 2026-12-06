@@ -22,6 +22,7 @@ function fakeOdoo() {
     let out;
     if (method === 'fields_get') out = Object.fromEntries(['name', 'email', 'country_code', 'category_id', 'is_blacklisted', 'x_marketing_consent', 'x_machine_ids', 'commercial_partner_id'].map((f) => [f, { type: 'x' }]));
     else if (model === 'res.partner') out = pick(partners);
+    else if (model === 'res.company') out = [{ id: 1, partner_id: [1, 'Us'] }];
     else if (model === 'res.partner.category') out = [{ id: 1, name: 'Distributor' }];
     else if (model === 'x_hs_machine') out = pick(machines);
     else if (model === 'sale.order') out = [{ partner_id: [10, 'Acme Corp'], date_order: '2026-03-01 10:00:00' }];
@@ -42,6 +43,8 @@ test('Odoo contacts carry machines from the Machines list, company machines incl
   assert.equal(by['dirk@de.test'].optOut, true);
   assert.equal(by['dirk@de.test'].consent, false);
   assert.equal(calls[0].headers.Authorization, 'bearer k');
+  const q = calls.find((c) => c.model === 'res.partner' && c.method === 'search_read');
+  assert.deepEqual(q.body.domain.slice(2), [['user_ids', '=', false], ['commercial_partner_id', 'not in', [1]]]);
   assert.equal(calls[0].headers['X-Odoo-Database'], 'x');
 });
 
